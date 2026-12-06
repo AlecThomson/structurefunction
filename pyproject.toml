@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "hatchling.build"
-requires = [ "hatch-vcs", "hatchling>=1.26" ]
+requires = [ "hatch-vcs", "hatchling>=1.33.0" ]
 
 [project]
 name = "structurefunction"
@@ -30,7 +30,7 @@ dynamic = [ "version" ]
 dependencies = [
   "astropy>=6",
   "astropy-healpix>=1.1",
-  "capn-crunch>=1.2",
+  "capn-crunch>=2.0.0",
   "emcee>=3.1",
   "matplotlib>=3.8",
   "numba>=0.61",
@@ -51,11 +51,11 @@ dev = [
   { include-group = "test" },
   "mypy>=2",
   "nautilus-sampler>=1.0.6",
-  "prek>=0.5",
+  "prek>=0.5.12",
   "ruff>=0.17",
   "scipy-stubs>=1.16",
   # ty is beta: pin exactly; bump deliberately (see CLAUDE.md).
-  "ty==0.0.107",
+  "ty==0.0.113",
 ]
 test = [
   "matplotlib>=3.8",
@@ -76,7 +76,7 @@ docs = [
   "sphinx>=7",
   "sphinx-argparse>=0.5",
   "sphinx-autoapi>=3.3",
-  "sphinx-autodoc-typehints>=2",
+  "sphinx-autodoc-typehints>=3.17.7",
   "sphinx-copybutton>=0.5",
   "treecorr>=5.1",
 ]
