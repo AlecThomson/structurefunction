@@ -97,10 +97,6 @@ def frontier(tree: Tree, min_nodes: int) -> IntArray:
     return np.asarray(nodes, dtype=np.intp)
 
 
-# --------------------------------------------------------------------------
-# Construction
-
-
 @numba.njit(cache=True)
 def _split_axis(positions: FloatArray, members: IntArray) -> int:
     """Axis with the largest spread of ``positions[members]``, or -1 if none."""
@@ -234,10 +230,6 @@ def _node_summaries(
         moments[node, Moment.COUNT] = stop - first
         moments[node, Moment.MAX_POSITION_VAR] = max_position_var[first:stop].max()
     return centre, radius, moments
-
-
-# --------------------------------------------------------------------------
-# Adding a whole pair of nodes at once
 
 
 @numba.njit(cache=True, inline="always")
@@ -439,10 +431,6 @@ def _try_whole_node_pair(
             edges,
         )
     return True
-
-
-# --------------------------------------------------------------------------
-# Traversal
 
 
 @numba.njit(cache=True)

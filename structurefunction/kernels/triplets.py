@@ -165,10 +165,6 @@ def _neighbours_in_annulus(
     return found, n_found
 
 
-# --------------------------------------------------------------------------
-# Exact mode
-
-
 @numba.njit(cache=True, inline="always")
 def _add_triplet_to_bins(
     acc: FloatArray,
@@ -338,10 +334,6 @@ def exact_triplets(
                 angle_tol,
                 sep_tol,
             )
-
-
-# --------------------------------------------------------------------------
-# Binned mode
 
 
 class CellStat(IntEnum):
