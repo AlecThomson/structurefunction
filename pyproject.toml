@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "hatchling.build"
-requires = [ "hatch-vcs", "hatchling>=1.33.0" ]
+requires = [ "hatch-vcs", "hatchling>=1.33" ]
 
 [project]
 name = "structurefunction"
@@ -30,7 +30,7 @@ dynamic = [ "version" ]
 dependencies = [
   "astropy>=6",
   "astropy-healpix>=1.1",
-  "capn-crunch>=2.0.0",
+  "capn-crunch>=2",
   "emcee>=3.1",
   "matplotlib>=3.8",
   "numba>=0.61",
