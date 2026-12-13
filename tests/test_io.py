@@ -10,7 +10,7 @@ from astropy.table import Table
 
 from structurefunction import structure_function_from_table, types
 from structurefunction.cli import cli, get_parser
-from structurefunction.io import read_sf, write
+from structurefunction.io import read_sf, sf_from_table, write
 
 if typing.TYPE_CHECKING:
     from enum import StrEnum
@@ -37,6 +37,29 @@ def test_result_round_trips_through_ecsv(tmp_path: Path) -> None:
     np.testing.assert_allclose(back.cov, res.cov)
     np.testing.assert_array_equal(back.reliable, res.reliable)
     assert back.region_size == res.region_size
+    assert res.acf is not None
+    assert back.acf is not None
+    assert back.acf_err is not None
+    assert back.acf_cov is not None
+    assert res.acf_err is not None
+    assert res.acf_cov is not None
+    np.testing.assert_allclose(back.acf, res.acf)
+    np.testing.assert_allclose(back.acf_err, res.acf_err)
+    np.testing.assert_allclose(back.acf_cov, res.acf_cov)
+
+
+def test_table_without_acf_reads_as_none(tmp_path: Path) -> None:
+    res = structure_function_from_table(
+        mao2010(), "rm", "rm_err", bins=6, jk_regions=20, rng=0
+    )
+    out = tmp_path / "sf.ecsv"
+    write(res, out)
+    table = Table.read(out)
+    table.remove_columns(["acf", "acf_err", "acf_cov"])
+    back = sf_from_table(table)
+    assert back.acf is None
+    assert back.acf_err is None
+    assert back.acf_cov is None
 
 
 def test_cli_writes_table(tmp_path: Path) -> None:

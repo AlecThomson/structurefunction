@@ -46,6 +46,14 @@ def sf2(
     return (wd - wb) / wsum, wb / wsum, cnt
 
 
+def intrinsic_variance(f: FloatArray, sigma: FloatArray, w: FloatArray) -> float:
+    """Weighted variance of ``f`` less the weighted mean error variance."""
+    mean = np.average(f, weights=w)
+    return float(
+        np.average((f - mean) ** 2, weights=w) - np.average(sigma**2, weights=w)
+    )
+
+
 def sf3_exact(
     xyz: FloatArray,
     f: FloatArray,

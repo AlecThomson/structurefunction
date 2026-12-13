@@ -8,7 +8,7 @@ from astropy.coordinates import SkyCoord, search_around_sky
 from structurefunction import SFResult, structure_function
 
 from conftest import Catalogue, make_catalogue
-from reference import sf2, unit_vectors
+from reference import intrinsic_variance, sf2, unit_vectors
 
 EDGES = np.geomspace(0.1, 6.0, 9) * u.deg
 
@@ -35,6 +35,18 @@ def test_exact_tree_matches_reference(small: Catalogue) -> None:
     np.testing.assert_allclose(res.sf, sf, rtol=1e-10)
     np.testing.assert_allclose(res.noise_bias, bias, rtol=1e-10)
     np.testing.assert_array_equal(res.count, cnt)
+
+
+def test_acf_matches_reference(small: Catalogue) -> None:
+    res = run(small)
+    xyz = unit_vectors(small.lon, small.lat)
+    sf, _, _ = sf2(
+        xyz, small.values, small.errors, small.weights, EDGES.to_value(u.rad)
+    )
+    var = intrinsic_variance(small.values, small.errors, small.weights)
+    assert res.acf is not None
+    np.testing.assert_allclose(res.acf, 1 - sf / (2 * var), rtol=1e-10)
+    np.testing.assert_allclose(res.saturation, 2 * var, rtol=1e-12)
 
 
 def test_tolerance_is_close_to_exact() -> None:
@@ -101,6 +113,9 @@ def test_white_noise_saturates_at_two_variance() -> None:
     res = structure_function(f, None, c, bins=6, jk_regions=32, rng=1)
     assert np.all(np.abs(res.sf - 2 * np.var(f)) < 4 * res.sf_err)
     np.testing.assert_allclose(res.saturation, 2 * np.var(f), rtol=1e-12)
+    assert res.acf is not None
+    assert res.acf_err is not None
+    assert np.all(np.abs(res.acf) < 4 * res.acf_err)
 
 
 def test_noise_is_debiased() -> None:

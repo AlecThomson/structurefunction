@@ -30,6 +30,12 @@ class SFResult:
     """Unit of ``sf``, ``sf_err``, ``noise_bias`` and ``saturation``, or ``None``."""
     cov: FloatArray | None
     """Bin-to-bin covariance of ``sf`` (in ``unit**4``), or ``None``."""
+    acf: FloatArray | None
+    """Normalised autocorrelation ``1 - sf / saturation`` per bin (2-point only)."""
+    acf_err: FloatArray | None
+    """Square root of the ``acf_cov`` diagonal (NaN without resampling)."""
+    acf_cov: FloatArray | None
+    """Bin-to-bin covariance of ``acf``, including the scatter of the variance."""
     separation: u.Quantity
     """Weighted mean separation of the contributing pairs or triplets."""
     bin_edges: u.Quantity

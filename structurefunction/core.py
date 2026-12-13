@@ -13,7 +13,7 @@ import numpy as np
 from tqdm.auto import tqdm
 
 from structurefunction import units
-from structurefunction.estimators import estimate
+from structurefunction.estimators import estimate, region_moments
 from structurefunction.geometry import (
     chord_to_separation,
     log_edges,
@@ -213,21 +213,26 @@ def structure_function(
             progress,
         )
 
-    est = estimate(summed, method, cpw, n_boot, gen)
+    moments = region_moments(
+        vals.values, error_var, vals.weights, labels, region_info.n_regions
+    )
+    est = estimate(summed, moments, n_point, method, cpw, n_boot, gen)
     region_size = float(
         chord_to_separation(np.array([region_info.size]), pos.angular)[0]
     )
     _check_resampling(method, region_info.n_regions, n_bins)
     reported_region_size = units.to_reported_separation(np.array([region_size]), pos)[0]
 
-    wsum = vals.weights.sum()
-    mu = np.sum(vals.weights * vals.values) / wsum
-    # Intrinsic variance: the debiased SF plateaus at sum(c^2) * (Var - <sigma^2>).
-    var = np.sum(vals.weights * (vals.values - mu) ** 2) / wsum
-    var -= np.sum(vals.weights * error_var) / wsum
     sf_err = (
         np.sqrt(np.diag(est.cov)) if est.cov is not None else np.full(n_bins, np.nan)
     )
+    acf_err = None
+    if est.acf is not None:
+        acf_err = (
+            np.sqrt(np.diag(est.acf_cov))
+            if est.acf_cov is not None
+            else np.full(n_bins, np.nan)
+        )
     sep_q = units.to_reported_separation(est.separation, pos)
     edges_q = units.to_reported_separation(edges, pos)
     common_method = method if region_info.n_regions > 1 else ErrorMethod.NONE
@@ -237,9 +242,13 @@ def structure_function(
         sf=est.sf,
         sf_err=sf_err,
         noise_bias=est.noise_bias,
-        saturation=float(stencil_sq_sum * var),
+        # The debiased SF plateaus at sum(c^2) * (Var - <sigma^2>).
+        saturation=stencil_sq_sum * est.variance,
         sf_unit=sf_unit,
         cov=est.cov,
+        acf=est.acf,
+        acf_err=acf_err,
+        acf_cov=est.acf_cov,
         separation=sep_q,
         bin_edges=edges_q,
         count=est.count,

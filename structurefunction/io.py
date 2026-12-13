@@ -46,8 +46,8 @@ def _column_values(table: QTable, name: str) -> FloatArray:
     return np.asarray(getattr(column, "value", column), dtype=np.float64)
 
 
-# --------------------------------------------------------------------------
-# Structure functions
+def _optional_column(table: QTable, name: str) -> FloatArray | None:
+    return _column_values(table, name) if name in table.colnames else None
 
 
 @to_table.register
@@ -67,6 +67,11 @@ def _sf_to_table(result: SFResult) -> QTable:
     table["reliable"] = result.reliable
     if result.cov is not None:
         table["cov"] = result.cov
+    if result.acf is not None and result.acf_err is not None:
+        table["acf"] = result.acf
+        table["acf_err"] = result.acf_err
+    if result.acf_cov is not None:
+        table["acf_cov"] = result.acf_cov
     table.meta.update(
         NPOINT=result.n_point,
         NREGIONS=result.n_regions,
@@ -101,6 +106,9 @@ def sf_from_table(table: Table) -> SFResult:
         saturation=float(meta["SATURATE"]),
         sf_unit=u.Unit(meta["SFUNIT"]) if meta["SFUNIT"] else None,
         cov=np.asarray(qtable["cov"]) if "cov" in qtable.colnames else None,
+        acf=_optional_column(qtable, "acf"),
+        acf_err=_optional_column(qtable, "acf_err"),
+        acf_cov=_optional_column(qtable, "acf_cov"),
         separation=qtable["separation"],
         bin_edges=u.Quantity(np.append(lo.value, hi.value[-1]), lo.unit),
         count=_column_values(qtable, "count"),
@@ -117,10 +125,6 @@ def sf_from_table(table: Table) -> SFResult:
 def read_sf(path: str | Path) -> SFResult:
     """Read a structure function written by :func:`write`."""
     return sf_from_table(Table.read(path))
-
-
-# --------------------------------------------------------------------------
-# Sky maps
 
 
 @to_table.register
