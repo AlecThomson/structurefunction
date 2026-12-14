@@ -12,6 +12,7 @@ from structurefunction.skymap import healpix_map
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
+    from matplotlib.axis import Axis
     from matplotlib.figure import Figure
 
     from structurefunction.fitting import FitResult
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
     from structurefunction.skymap import SkyMapResult
 
 
-def _readable_log_ticks(ax: Axes) -> None:
+def _readable_log_ticks(axes: tuple[Axis, ...]) -> None:
     """Label log axes at 1, 2 and 5 times powers of ten, as plain numbers.
 
     Matplotlib's default labels every minor tick when an axis spans less than
@@ -27,7 +28,7 @@ def _readable_log_ticks(ax: Axes) -> None:
     """
     from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
-    for axis in (ax.xaxis, ax.yaxis):
+    for axis in axes:
         axis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
         axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
         axis.set_minor_formatter(NullFormatter())
@@ -83,10 +84,56 @@ def plot_sf(
         ax.plot(grid, evaluate(fit, grid), color="C0", label=str(fit.model))
     ax.set_xscale("log")
     ax.set_yscale("log")
-    _readable_log_ticks(ax)
+    _readable_log_ticks((ax.xaxis, ax.yaxis))
     ax.set_xlabel(f"Separation [{result.separation.unit:latex_inline}]")
     label = "SF" if unit is None else f"SF [{unit:latex_inline}]"
     ax.set_ylabel(label)
+    legend_below(ax)
+    return fig
+
+
+def plot_acf(result: SFResult, ax: Axes | None = None) -> Figure:
+    """Autocorrelation with errors against separation (2-point results only).
+
+    Unreliable bins (``count < min_count``) are drawn hollow.
+
+    Raises:
+        ValueError: If ``result`` has no autocorrelation (a 3-point stencil).
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.figure import Figure
+
+    if result.acf is None or result.acf_err is None:
+        msg = "The autocorrelation is only defined for 2-point structure functions"
+        raise ValueError(msg)
+    if ax is None:
+        fig, ax = plt.subplots(layout="constrained")
+    else:
+        root = ax.get_figure(root=True)
+        if not isinstance(root, Figure):
+            msg = "ax must belong to a figure"
+            raise TypeError(msg)
+        fig = root
+    y = result.acf
+    yerr = result.acf_err
+    r = result.separation.value
+    good = result.reliable
+    ax.errorbar(r[good], y[good], yerr[good], fmt="o", color="k", label="ACF")
+    ax.errorbar(
+        r[~good],
+        y[~good],
+        yerr[~good],
+        fmt="o",
+        mfc="none",
+        color="k",
+        alpha=0.5,
+        label=f"< {result.min_count} pairs",
+    )
+    ax.axhline(0.0, ls="--", color="0.5")
+    ax.set_xscale("log")
+    _readable_log_ticks((ax.xaxis,))
+    ax.set_xlabel(f"Separation [{result.separation.unit:latex_inline}]")
+    ax.set_ylabel("ACF")
     legend_below(ax)
     return fig
 

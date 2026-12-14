@@ -67,6 +67,12 @@ def get_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
     sf.add_argument(
         "--error-method", choices=[m.value for m in ErrorMethod], default="jackknife"
     )
+    sf.add_argument(
+        "--plot-acf",
+        type=Path,
+        default=None,
+        help="Save a plot of the autocorrelation function (2-point only)",
+    )
 
     sky = sub.add_parser("skymap", help="Apodised structure functions per HEALPix cell")
     _add_common(sky)
@@ -133,6 +139,9 @@ def cli(args: Namespace | None = None) -> None:
     table = Table.read(args.table)
     stencil = create_options_from_parser(args, StencilOptions)
     if args.command == "sf":
+        if args.plot_acf is not None and args.n_point != 2:
+            msg = "--plot-acf needs --n-point 2"
+            raise ValueError(msg)
         res = structure_function_from_table(
             table=table,
             value=args.value,
@@ -153,6 +162,10 @@ def cli(args: Namespace | None = None) -> None:
             from structurefunction.plotting import plot_sf
 
             plot_sf(res).savefig(args.plot)
+        if args.plot_acf is not None:
+            from structurefunction.plotting import plot_acf
+
+            plot_acf(res).savefig(args.plot_acf)
         return
 
     def angle(name: str) -> u.Quantity:

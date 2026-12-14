@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import typing
+from dataclasses import replace
 from importlib import resources
 
 import astropy.units as u
@@ -11,6 +12,7 @@ from astropy.table import Table
 from structurefunction import structure_function_from_table, types
 from structurefunction.cli import cli, get_parser
 from structurefunction.io import read_sf, sf_from_table, write
+from structurefunction.plotting import plot_acf
 
 if typing.TYPE_CHECKING:
     from enum import StrEnum
@@ -87,6 +89,64 @@ def test_cli_writes_table(tmp_path: Path) -> None:
     t = Table.read(out)
     assert len(t) == 5
     assert t.meta["NPOINT"] == 2
+
+
+def test_cli_plots_acf(tmp_path: Path) -> None:
+    import matplotlib as mpl
+
+    mpl.use("Agg")
+    src = tmp_path / "in.ecsv"
+    mao2010().write(src)
+    png = tmp_path / "acf.png"
+    args = get_parser().parse_args(
+        [
+            "sf",
+            str(src),
+            str(tmp_path / "out.ecsv"),
+            "--value",
+            "rm",
+            "--error",
+            "rm_err",
+            "--bins",
+            "5",
+            "--jk-regions",
+            "16",
+            "--plot-acf",
+            str(png),
+            "--seed",
+            "1",
+        ]
+    )
+    cli(args)
+    assert png.stat().st_size > 0
+
+
+def test_cli_acf_plot_needs_two_points(tmp_path: Path) -> None:
+    src = tmp_path / "in.ecsv"
+    mao2010().write(src)
+    args = get_parser().parse_args(
+        [
+            "sf",
+            str(src),
+            str(tmp_path / "out.ecsv"),
+            "--value",
+            "rm",
+            "--n-point",
+            "3",
+            "--plot-acf",
+            str(tmp_path / "acf.png"),
+        ]
+    )
+    with pytest.raises(ValueError, match="n-point 2"):
+        cli(args)
+
+
+def test_plot_acf_needs_an_acf() -> None:
+    res = structure_function_from_table(
+        mao2010(), "rm", "rm_err", bins=6, jk_regions=20, rng=0, progress=False
+    )
+    with pytest.raises(ValueError, match="2-point"):
+        plot_acf(replace(res, acf=None, acf_err=None, acf_cov=None))
 
 
 @pytest.mark.parametrize(
