@@ -17,6 +17,28 @@ correlation length, the two-point structure function tends to twice the variance
 of the RMs (with the error variance removed), and the three-point one to six
 times it.
 
+## Autocorrelation function
+
+For a statistically homogeneous field with intrinsic variance $\sigma_f^2$ and
+autocovariance $C(r)$, the two-point structure function is
+$\mathrm{SF}(r) = 2[\sigma_f^2 - C(r)]$, so the normalised autocorrelation is
+
+$$
+\rho(r) = \frac{C(r)}{\sigma_f^2} = 1 - \frac{\mathrm{SF}(r)}{2\sigma_f^2}.
+$$
+
+`SFResult.acf` is $\rho(r)$, with $\sigma_f^2$ the weighted variance of the
+values less the weighted mean error variance (half of `saturation`). Each
+jackknife or bootstrap sample recomputes $\sigma_f^2$ from the sources it keeps,
+so `acf_cov` includes the uncertainty in the variance as well as in the
+structure function. Where the debiased variance is not positive, $\rho$ is NaN.
+
+The variance is measured from the field itself, so when the correlation length
+approaches the field size it is underestimated and $\rho$ is biased low.
+
+The three-point structure function is $6\sigma_f^2 - 8C(r) + 2C(2r)$, which mixes
+the autocovariance at $r$ and $2r$, so no autocorrelation is given for it.
+
 ## Three-point structure functions on irregular data
 
 A triplet $(x_-, x_0, x_+)$ is used when $x_-$ and $x_+$ lie on opposite sides
