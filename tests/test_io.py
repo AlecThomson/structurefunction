@@ -137,8 +137,35 @@ def test_cli_acf_plot_needs_two_points(tmp_path: Path) -> None:
             str(tmp_path / "acf.png"),
         ]
     )
-    with pytest.raises(ValueError, match="n-point 2"):
+    with pytest.raises(ValueError, match="n_point=2"):
         cli(args)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--bins", "0"],
+        ["--jk-regions", "0"],
+        ["--jk-regions", "many"],
+        ["--error-method", "magic"],
+    ],
+)
+def test_cli_rejects_invalid_options(tmp_path: Path, flags: list[str]) -> None:
+    args = get_parser().parse_args(["sf", "in.ecsv", str(tmp_path / "o.ecsv"), *flags])
+    with pytest.raises(ValueError, match="validation error"):
+        cli(args)
+
+
+def test_cli_value_defaults_to_rm(tmp_path: Path) -> None:
+    src = tmp_path / "in.ecsv"
+    mao2010().write(src)
+    out = tmp_path / "out.ecsv"
+    cli(
+        get_parser().parse_args(
+            ["sf", str(src), str(out), "--bins", "4", "--jk-regions", "16", "--quiet"]
+        )
+    )
+    assert len(Table.read(out)) == 4
 
 
 def test_plot_acf_needs_an_acf() -> None:
