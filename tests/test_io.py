@@ -73,7 +73,6 @@ def test_cli_writes_table(tmp_path: Path) -> None:
             "sf",
             str(src),
             str(out),
-            "--value",
             "rm",
             "--error",
             "rm_err",
@@ -103,7 +102,6 @@ def test_cli_plots_acf(tmp_path: Path) -> None:
             "sf",
             str(src),
             str(tmp_path / "out.ecsv"),
-            "--value",
             "rm",
             "--error",
             "rm_err",
@@ -129,7 +127,6 @@ def test_cli_acf_plot_needs_two_points(tmp_path: Path) -> None:
             "sf",
             str(src),
             str(tmp_path / "out.ecsv"),
-            "--value",
             "rm",
             "--n-point",
             "3",
@@ -151,21 +148,17 @@ def test_cli_acf_plot_needs_two_points(tmp_path: Path) -> None:
     ],
 )
 def test_cli_rejects_invalid_options(tmp_path: Path, flags: list[str]) -> None:
-    args = get_parser().parse_args(["sf", "in.ecsv", str(tmp_path / "o.ecsv"), *flags])
+    args = get_parser().parse_args(
+        ["sf", "in.ecsv", str(tmp_path / "o.ecsv"), "rm", *flags]
+    )
     with pytest.raises(ValueError, match="validation error"):
         cli(args)
 
 
-def test_cli_value_defaults_to_rm(tmp_path: Path) -> None:
-    src = tmp_path / "in.ecsv"
-    mao2010().write(src)
-    out = tmp_path / "out.ecsv"
-    cli(
-        get_parser().parse_args(
-            ["sf", str(src), str(out), "--bins", "4", "--jk-regions", "16", "--quiet"]
-        )
-    )
-    assert len(Table.read(out)) == 4
+@pytest.mark.parametrize("command", ["sf", "skymap"])
+def test_cli_requires_the_value_column(command: str) -> None:
+    with pytest.raises(SystemExit):
+        get_parser().parse_args([command, "in.ecsv", "out.ecsv"])
 
 
 def test_plot_acf_needs_an_acf() -> None:

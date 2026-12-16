@@ -57,7 +57,7 @@ class InputOptions(BaseOptions):
     """Input table (ECSV, FITS, ...)."""
     output: Path
     """Output table (ECSV or FITS)."""
-    value: str = "rm"
+    value: str
     """Value column."""
     error: str | None = None
     """1-sigma error column."""
@@ -106,7 +106,7 @@ class SkyMapCommandOptions(InputOptions):
 
     nside: Annotated[int, Field(ge=1)] | Literal["auto"] = "auto"
     """HEALPix nside, or 'auto' for three pixels per taper FWHM."""
-    radius_deg: Annotated[float, Field(gt=0.0, le=180.0)] = 5.0
+    radius_deg: Annotated[float, Field(gt=0.0, le=180.0)]
     """Taper scale in degrees."""
     taper: Annotated[TaperLike, AfterValidator(_taper)] = Taper.COSINE
     """Taper shape: cosine or gaussian."""
