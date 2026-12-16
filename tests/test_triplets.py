@@ -140,3 +140,13 @@ def test_binned_finds_most_exact_triplets() -> None:
     # Binned cells stay within the tolerances, so they find a subset.
     assert binned.count.sum() <= exact.count.sum()
     assert binned.count.sum() >= 0.4 * exact.count.sum()
+
+
+def test_three_point_has_no_acf() -> None:
+    cat = make_catalogue(150, seed=12)
+    res = structure_function(
+        cat.values, cat.errors, cat.coords, n_point=3, bins=EDGES, jk_regions=4
+    )
+    assert res.acf is None
+    assert res.acf_err is None
+    assert res.acf_cov is None
