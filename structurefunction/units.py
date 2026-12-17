@@ -124,6 +124,50 @@ def split_values(
     return Values(values=f, errors=sigma, weights=w, unit=unit)
 
 
+def split_structure_function(
+    separation: u.Quantity, sf: ArrayLike | u.Quantity, cov: ArrayLike | u.Quantity
+) -> tuple[FloatArray, FloatArray, u.UnitBase | None]:
+    """Strip units from and validate a structure function and its covariance.
+
+    Args:
+        separation: Separation of each bin, with units.
+        sf: Structure function per bin, plain or Quantity.
+        cov: Covariance matrix of ``sf``, with units if ``sf`` has them.
+
+    Returns:
+        ``sf`` and ``cov`` as plain arrays, and the unit of ``sf`` (or ``None``).
+
+    Raises:
+        TypeError: If ``separation`` has no unit, or only one of ``sf`` and
+            ``cov`` has.
+        ValueError: On mismatched shapes or non-finite values.
+    """
+    if not _is_quantity(separation):
+        msg = "separation must be a Quantity"
+        raise TypeError(msg)
+    if _is_quantity(sf) != _is_quantity(cov):
+        msg = "sf and cov must both be Quantities or both be plain arrays"
+        raise TypeError(msg)
+    unit: u.UnitBase | None = None
+    if _is_quantity(sf):
+        unit = u.Quantity(sf).unit
+        sf = u.Quantity(sf).value
+        cov = u.Quantity(cov).to_value(unit**2)
+    values = np.asarray(sf, dtype=np.float64)
+    covariance = np.asarray(cov, dtype=np.float64)
+    n_bins = separation.size
+    if values.shape != (n_bins,) or covariance.shape != (n_bins, n_bins):
+        msg = (
+            f"{n_bins} separations but sf has shape {values.shape} "
+            f"and cov {covariance.shape}"
+        )
+        raise ValueError(msg)
+    if not all(np.all(np.isfinite(x)) for x in (separation.value, values, covariance)):
+        msg = "separation, sf and cov must be finite; drop empty bins first"
+        raise ValueError(msg)
+    return values, covariance, unit
+
+
 def attach_unit(
     array: FloatArray, unit: u.UnitBase | None, power: int = 1
 ) -> FloatArray | u.Quantity:

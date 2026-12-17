@@ -3,7 +3,7 @@
 - Use `uv run` for everything. Gate before committing:
   `uv run prek run --all-files` and `uv run pytest -n auto`.
 - Kernels must also pass with JIT off:
-  `NUMBA_DISABLE_JIT=1 uv run pytest -m "not slow and not slow_uncompiled" tests/test_pairs.py tests/test_triplets.py tests/test_errors.py tests/test_position_errors.py`.
+  `NUMBA_DISABLE_JIT=1 uv run pytest -m "not slow and not slow_uncompiled" tests/test_pairs.py tests/test_triplets.py tests/test_errors.py tests/test_position_errors.py tests/test_spectrum.py`.
 - Google docstrings, terse. No em/en dashes.
 - No bare `*`, `*args` or `**kwargs` in signatures. No module-level constants
   unless genuinely global (logger, `__all__`, type aliases). No import-time side

@@ -10,6 +10,7 @@ Faraday rotation measures of background sources.
   ([Seta et al. 2023](https://arxiv.org/abs/2206.13798)).
 - Exact noise-bias subtraction, per pair or triplet.
 - Autocorrelation function from the two-point structure function.
+- Angular power spectrum from either structure function, on any size of sky.
 - Covariance between bins from a jackknife or bootstrap over sky regions.
 - Optional positional errors (circular, or separate RA/Dec).
 - Tree-based numba kernels that scale to millions of sources.

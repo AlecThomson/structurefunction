@@ -12,8 +12,11 @@ from structurefunction.fitting import (
     fit_sf,
 )
 from structurefunction.io import (
+    ps_from_table,
+    read_ps,
     read_sf,
     read_skymap,
+    sf_from_arrays,
     sf_from_table,
     skymap_from_table,
     to_table,
@@ -33,6 +36,12 @@ from structurefunction.skymap import (
     healpix_map,
     recommend_nside,
     structure_function_skymap,
+)
+from structurefunction.spectrum import (
+    PSResult,
+    power_law_spectrum,
+    power_spectrum,
+    power_spectrum_from_arrays,
 )
 from structurefunction.types import (
     CrossRegionWeight,
@@ -54,6 +63,7 @@ __all__ = [
     "FitPriors",
     "FitResult",
     "Likelihood",
+    "PSResult",
     "RAErrorConvention",
     "SFResult",
     "Sampler",
@@ -69,9 +79,15 @@ __all__ = [
     "evaluate",
     "fit_sf",
     "healpix_map",
+    "power_law_spectrum",
+    "power_spectrum",
+    "power_spectrum_from_arrays",
+    "ps_from_table",
+    "read_ps",
     "read_sf",
     "read_skymap",
     "recommend_nside",
+    "sf_from_arrays",
     "sf_from_table",
     "skymap_from_table",
     "structure_function",

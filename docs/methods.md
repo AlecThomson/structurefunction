@@ -39,6 +39,84 @@ approaches the field size it is underestimated and $\rho$ is biased low.
 The three-point structure function is $6\sigma_f^2 - 8C(r) + 2C(2r)$, which mixes
 the autocovariance at $r$ and $2r$, so no autocorrelation is given for it.
 
+## Power spectrum
+
+For a statistically homogeneous field on the sphere with angular power spectrum
+$C_\ell$, the structure functions are exactly
+
+$$
+\mathrm{SF}_2(\theta) = \sum_\ell \frac{2\ell + 1}{2\pi} C_\ell
+  \,[1 - P_\ell(\cos\theta)], \qquad
+\mathrm{SF}_3(\theta) = \sum_\ell \frac{2\ell + 1}{2\pi} C_\ell
+  \,[3 - 4 P_\ell(\cos\theta) + P_\ell(\cos 2\theta)].
+$$
+
+`power_spectrum` fits band powers to a structure function through this relation,
+using the full covariance. It holds at any angle, so wide fields need no special
+treatment. At small angles $C_\ell$ equals the flat-sky 2D power spectrum $P(k)$
+at $k = \ell$ per radian. (A shell-averaged spectrum $k^{-\beta}$ in 2D is
+$C_\ell \sim \ell^{-(\beta + 1)}$.)
+
+Within each band $C_\ell$ is taken to follow a power law, with the slope of the
+single power law that best fits the whole structure function unless `band_slope`
+is given. One extra band on each side of the requested range absorbs power from
+outside it. Some things to keep in mind:
+
+- Use narrow separation bins, at least twice as many as there are bands.
+- Bands may come out negative where the data do not constrain them.
+- The steeper the spectrum, the less the small scales are constrained. When the
+  bands are too noisy to use, fit a power law instead.
+- The errors inherit the limits of the jackknife described below. In mocks they
+  were usually larger than the true scatter, by up to a factor of about two, but
+  could be too small (by up to 1.6) in the lowest bands.
+
+`power_spectrum_from_arrays` does the same for a structure function from another
+code, such as TreeCorr, given the separations, values and covariance:
+
+```python
+kk.process(cat)  # KKCorrelation of f, less its mean
+nk.process(cat, cat_squared)  # NKCorrelation with f**2
+cov = treecorr.estimate_multi_cov(
+    [nk, kk], "jackknife", func=lambda c: 2 * c[0].xi - 2 * c[1].xi
+)
+sf = 2 * nk.xi - 2 * kk.xi - 2 * np.mean(f_err**2)
+ps = power_spectrum_from_arrays(kk.meanr * u.deg, sf, cov, n_regions=cat.npatch)
+```
+
+The measurement-error term has to be subtracted first, as in the last term of
+`sf`; left in, it adds a constant that looks like small-scale power. Subtracting
+the mean error variance is only exact if the errors do not vary across the sky.
+
+`sf_from_arrays` takes the same arguments and returns an `SFResult`, for fitting,
+plotting or writing:
+
+```python
+fit = fit_sf(sf_from_arrays(kk.meanr * u.deg, sf, cov, n_regions=cat.npatch))
+```
+
+`power_law_spectrum` converts a fitted power law directly. For
+$\mathrm{SF}_2 = A\theta^s$ with $0 < s < 2$,
+
+$$
+C_\ell = \pi A s\, 2^s \frac{\Gamma(1 + s/2)}{\Gamma(1 - s/2)}
+  \frac{\Gamma(\ell - s/2)}{\Gamma(\ell + s/2 + 2)}
+  \;\to\; \ell^{-(s + 2)} \text{ at large } \ell.
+$$
+
+The three-point structure function of the same field is $4 - 2^s$ times larger,
+and can be converted for $0 < s < 4$.
+
+The Legendre sums match those in
+[CAMB](https://github.com/cmbant/CAMB/blob/1.6.0/camb/correlations.py#L103) and
+[CCL](https://github.com/LSSTDESC/CCL/blob/v3.2.1/src/ccl_correlation.c#L300),
+evaluated with the recurrence used by
+[SciPy](https://github.com/scipy/scipy/blob/v1.18.1/scipy/special/orthogonal_eval.pxd#L335).
+The closed form follows from
+[DLMF 18.17.36](https://dlmf.nist.gov/18.17.E36). Errors are corrected for the
+noise in the covariance following
+[Rao (1967)](https://digitalassets.lib.berkeley.edu/math/ucb/text/math_s5_v1_article-22.pdf).
+The tests check each of these against an independent calculation.
+
 ## Three-point structure functions on irregular data
 
 A triplet $(x_-, x_0, x_+)$ is used when $x_-$ and $x_+$ lie on opposite sides

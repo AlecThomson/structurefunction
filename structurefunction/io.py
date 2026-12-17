@@ -1,6 +1,6 @@
-"""Convert results to and from astropy tables and files.
+"""Convert results to and from astropy tables, files and plain arrays.
 
-``to_table`` and ``write`` accept either result type. ECSV keeps everything;
+``to_table`` and ``write`` accept any result type. ECSV keeps everything;
 FITS works too (header keys are kept short for it).
 """
 
@@ -13,17 +13,21 @@ import astropy.units as u
 import numpy as np
 from astropy.table import QTable, Table
 
+from structurefunction import units
 from structurefunction.results import SFResult
 from structurefunction.skymap import SkyMapResult
-from structurefunction.types import ErrorMethod, FloatArray, Taper
+from structurefunction.spectrum import PSResult
+from structurefunction.types import ErrorMethod, ErrorMethodLike, FloatArray, Taper
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from numpy.typing import ArrayLike
+
 
 @singledispatch
 def to_table(result: object) -> QTable:
-    """One row per bin (``SFResult``) or per cell (``SkyMapResult``).
+    """One row per bin (``SFResult``), band (``PSResult``) or cell (``SkyMapResult``).
 
     Raises:
         TypeError: For anything else.
@@ -33,7 +37,7 @@ def to_table(result: object) -> QTable:
 
 
 def write(
-    result: SFResult | SkyMapResult,
+    result: SFResult | PSResult | SkyMapResult,
     path: str | Path,
     overwrite: bool = False,
 ) -> None:
@@ -125,6 +129,122 @@ def sf_from_table(table: Table) -> SFResult:
 def read_sf(path: str | Path) -> SFResult:
     """Read a structure function written by :func:`write`."""
     return sf_from_table(Table.read(path))
+
+
+def sf_from_arrays(
+    separation: u.Quantity,
+    sf: ArrayLike | u.Quantity,
+    cov: ArrayLike | u.Quantity,
+    n_regions: int,
+    n_point: int = 2,
+    bin_edges: u.Quantity | None = None,
+    error_method: ErrorMethodLike = ErrorMethod.JACKKNIFE,
+) -> SFResult:
+    """Wrap a structure function computed by another code, e.g. TreeCorr.
+
+    The result can be fitted, plotted, written and turned into a power
+    spectrum. Fields that cannot be known from the arguments are NaN or
+    ``None``, and every bin is taken to be reliable.
+
+    The measurement-error term must already be subtracted from ``sf``; see
+    :func:`structurefunction.spectrum.power_spectrum_from_arrays`.
+
+    Args:
+        separation: Mean separation of each bin, with units.
+        sf: Structure function ``<(f_1 - f_2)^2>`` (no factor of 1/2) or
+            ``<(f_+ - 2 f_0 + f_-)^2>`` per bin.
+        cov: Covariance matrix of ``sf``, with units if ``sf`` has them.
+        n_regions: Number of jackknife or bootstrap regions (patches) used to
+            estimate ``cov``. If it is known exactly, any number will do, but
+            fit with ``likelihood="gaussian"``.
+        n_point: Stencil size, 2 or 3.
+        bin_edges: Separation bin edges, one more than there are bins.
+        error_method: How ``cov`` was estimated.
+
+    Raises:
+        TypeError: If ``separation`` has no unit, or only one of ``sf`` and
+            ``cov`` has.
+        ValueError: On mismatched shapes, non-finite values or a bad ``n_point``.
+    """
+    if n_point not in {2, 3}:
+        msg = f"n_point must be 2 or 3, got {n_point}"
+        raise ValueError(msg)
+    values, covariance, unit = units.split_structure_function(separation, sf, cov)
+    n_bins = values.size
+    unknown = np.full(n_bins, np.nan)
+    if bin_edges is None:
+        bin_edges = u.Quantity(np.full(n_bins + 1, np.nan), separation.unit)
+    elif bin_edges.shape != (n_bins + 1,):
+        msg = f"{n_bins} bins need {n_bins + 1} edges, got shape {bin_edges.shape}"
+        raise ValueError(msg)
+    return SFResult(
+        sf=values,
+        sf_err=np.sqrt(np.diag(covariance)),
+        noise_bias=unknown,
+        saturation=float("nan"),
+        sf_unit=unit,
+        cov=covariance,
+        acf=None,
+        acf_err=None,
+        acf_cov=None,
+        separation=separation,
+        bin_edges=bin_edges,
+        count=unknown,
+        weight=unknown,
+        n_point=n_point,
+        n_regions=n_regions,
+        error_method=ErrorMethod(error_method),
+        min_count=0,
+        reliable=np.ones(n_bins, dtype=bool),
+        region_size=None,
+    )
+
+
+@to_table.register
+def _ps_to_table(result: PSResult) -> QTable:
+    def with_unit(values: FloatArray) -> FloatArray | u.Quantity:
+        unit = result.power_unit
+        return values if unit is None else u.Quantity(values, unit)
+
+    table = QTable()
+    table["ell"] = result.ell
+    table["ell_lo"] = result.ell_edges[:-1]
+    table["ell_hi"] = result.ell_edges[1:]
+    table["power"] = with_unit(result.power)
+    table["power_err"] = with_unit(result.power_err)
+    table["cov"] = result.cov
+    table.meta.update(
+        NPOINT=result.n_point,
+        NDATA=result.n_data,
+        CHI2=result.chi2,
+        SLOPE=result.band_slope,
+        PSUNIT="" if result.power_unit is None else str(result.power_unit),
+    )
+    return table
+
+
+def ps_from_table(table: Table) -> PSResult:
+    """Rebuild a power spectrum from :func:`to_table` output."""
+    qtable = QTable(table)
+    meta = qtable.meta
+    edges = np.append(qtable["ell_lo"], qtable["ell_hi"][-1])
+    return PSResult(
+        power=_column_values(qtable, "power"),
+        power_err=_column_values(qtable, "power_err"),
+        cov=_column_values(qtable, "cov"),
+        ell=_column_values(qtable, "ell"),
+        ell_edges=np.asarray(edges, dtype=np.intp),
+        power_unit=u.Unit(meta["PSUNIT"]) if meta["PSUNIT"] else None,
+        band_slope=float(meta["SLOPE"]),
+        chi2=float(meta["CHI2"]),
+        n_data=int(meta["NDATA"]),
+        n_point=int(meta["NPOINT"]),
+    )
+
+
+def read_ps(path: str | Path) -> PSResult:
+    """Read a power spectrum written by :func:`write`."""
+    return ps_from_table(Table.read(path))
 
 
 @to_table.register

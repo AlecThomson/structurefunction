@@ -9,10 +9,22 @@ import numpy as np
 import pytest
 from astropy.table import Table
 
-from structurefunction import structure_function_from_table, types
+from structurefunction import (
+    compare_models,
+    fit_sf,
+    power_spectrum,
+    structure_function_from_table,
+    types,
+)
 from structurefunction.cli import cli, get_parser
-from structurefunction.io import read_sf, sf_from_table, write
-from structurefunction.plotting import plot_acf
+from structurefunction.io import (
+    read_ps,
+    read_sf,
+    sf_from_arrays,
+    sf_from_table,
+    write,
+)
+from structurefunction.plotting import plot_acf, plot_sf
 
 if typing.TYPE_CHECKING:
     from enum import StrEnum
@@ -48,6 +60,68 @@ def test_result_round_trips_through_ecsv(tmp_path: Path) -> None:
     np.testing.assert_allclose(back.acf, res.acf)
     np.testing.assert_allclose(back.acf_err, res.acf_err)
     np.testing.assert_allclose(back.acf_cov, res.acf_cov)
+
+
+@pytest.mark.parametrize("suffix", ["ecsv", "fits"])
+def test_power_spectrum_round_trips(tmp_path: Path, suffix: str) -> None:
+    res = structure_function_from_table(
+        mao2010(), "rm", "rm_err", bins=12, jk_regions=40, rng=0
+    )
+    spectrum = power_spectrum(res, bands=4)
+    out = tmp_path / f"ps.{suffix}"
+    write(spectrum, out)
+    back = read_ps(out)
+    assert back.power_unit == (u.rad / u.m**2) ** 2 * u.sr
+    np.testing.assert_allclose(back.power, spectrum.power)
+    np.testing.assert_allclose(back.power_err, spectrum.power_err)
+    np.testing.assert_allclose(back.cov, spectrum.cov)
+    np.testing.assert_allclose(back.ell, spectrum.ell)
+    np.testing.assert_array_equal(back.ell_edges, spectrum.ell_edges)
+    assert back.band_slope == pytest.approx(spectrum.band_slope)
+    assert back.chi2 == pytest.approx(spectrum.chi2)
+    assert (back.n_data, back.n_point) == (spectrum.n_data, spectrum.n_point)
+
+
+def test_arrays_behave_like_our_own_result(tmp_path: Path) -> None:
+    res = structure_function_from_table(
+        mao2010(), "rm", "rm_err", bins=12, jk_regions=40, rng=0
+    )
+    good = res.reliable
+    assert res.cov is not None
+    assert res.sf_unit is not None
+    wrapped = sf_from_arrays(
+        res.separation[good],
+        res.sf[good] * res.sf_unit,
+        res.cov[np.ix_(good, good)] * res.sf_unit**2,
+        n_regions=res.n_regions,
+    )
+    ours = fit_sf(res, model="power_law", sampler="map", rng=0)
+    theirs = fit_sf(wrapped, model="power_law", sampler="map", rng=0)
+    np.testing.assert_allclose(theirs.map, ours.map)
+    np.testing.assert_allclose(theirs.upper, ours.upper)
+    np.testing.assert_allclose(
+        power_spectrum(wrapped, bands=4).power, power_spectrum(res, bands=4).power
+    )
+    table, _ = compare_models(wrapped, progress=False)
+    assert len(table) == 4
+    plot_sf(wrapped)
+    write(wrapped, tmp_path / "sf.ecsv")
+    back = read_sf(tmp_path / "sf.ecsv")
+    np.testing.assert_allclose(back.sf, wrapped.sf)
+    assert np.all(np.isnan(back.bin_edges.value))
+
+
+def test_sf_from_arrays_checks_its_input() -> None:
+    r, sf, cov = np.arange(1, 4) * u.pc, np.ones(3), np.eye(3)
+    edges = np.arange(4) * u.pc
+    wrapped = sf_from_arrays(r, sf, cov, n_regions=20, bin_edges=edges)
+    assert wrapped.bin_edges is edges
+    with pytest.raises(ValueError, match="3 bins need 4 edges"):
+        sf_from_arrays(r, sf, cov, n_regions=20, bin_edges=r)
+    with pytest.raises(ValueError, match="n_point"):
+        sf_from_arrays(r, sf, cov, n_regions=20, n_point=4)
+    with pytest.raises(ValueError, match="3 separations but sf"):
+        sf_from_arrays(r, sf, np.ones(3), n_regions=20)
 
 
 def test_table_without_acf_reads_as_none(tmp_path: Path) -> None:

@@ -98,3 +98,20 @@ def sf3_exact(
         np.add.at(cnt, k, 1.0)
     with np.errstate(invalid="ignore", divide="ignore"):
         return (wd - wb) / wsum, wb / wsum, cnt
+
+
+def sf_from_spectrum(
+    separation: FloatArray, c_ell: FloatArray, n_point: int
+) -> FloatArray:
+    """Structure function of a field on the sphere with spectrum ``c_ell``."""
+    # C(t) as in CAMB's cl2corr and CCL's ccl_tracer_corr_legendre.
+    ell = np.arange(c_ell.size)
+    coefficients = (2 * ell + 1) / (4 * np.pi) * c_ell
+
+    def covariance(angle: FloatArray) -> FloatArray:
+        return np.asarray(np.polynomial.legendre.legval(np.cos(angle), coefficients))
+
+    variance = covariance(np.zeros(1))
+    if n_point == 2:
+        return 2 * (variance - covariance(separation))
+    return 6 * variance - 8 * covariance(separation) + 2 * covariance(2 * separation)
