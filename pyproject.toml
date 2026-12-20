@@ -55,7 +55,7 @@ dev = [
   "ruff>=0.17",
   "scipy-stubs>=1.16",
   # ty is beta: pin exactly; bump deliberately (see CLAUDE.md).
-  "ty==0.0.113",
+  "ty==1.4.0",
 ]
 test = [
   "matplotlib>=3.8",
