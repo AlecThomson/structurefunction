@@ -122,7 +122,8 @@ def structure_function(
     stencil = StencilOptions() if stencil is None else stencil
     gen = np.random.default_rng(rng)
     if n_point not in {2, 3}:
-        msg = f"n_point must be 2 or 3, got {n_point}"
+        # Unreachable by type, but untyped callers can pass anything.
+        msg = f"n_point must be 2 or 3, got {n_point}"  # type: ignore[unreachable]
         raise ValueError(msg)
     if bin_tolerance < 0:
         msg = f"bin_tolerance must be >= 0, got {bin_tolerance}"
